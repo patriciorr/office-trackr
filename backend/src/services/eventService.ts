@@ -11,6 +11,9 @@ export default class EventService {
     const {userId, date, type} = eventData;
     logger.info(`EventService: createEvent called for user: ${userId}, date: ${date}, type: ${type}`);
     if (!userId || !date || !type) throw new ValidationError('Missing required fields');
+    if (!(date instanceof Date) && typeof date !== 'string') {
+      throw new ValidationError('Invalid date');
+    }
     const existing: IEvent | null = await this.eventRepository.findByUserAndDate(userId, date);
     if (existing) {
       logger.info(`EventService: updating existing event for user: ${userId}, date: ${date}`);

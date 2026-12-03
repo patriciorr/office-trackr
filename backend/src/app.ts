@@ -7,6 +7,15 @@ import {errorHandler} from './middleware/errorHandler';
 
 const app = express();
 
+const trustProxyHops = process.env.TRUST_PROXY ?? (process.env.RAILWAY_ENVIRONMENT_ID ? '1' : undefined);
+if (trustProxyHops !== undefined) {
+  const parsedTrustProxyHops = Number(trustProxyHops);
+  if (!/^\d+$/.test(trustProxyHops) || !Number.isSafeInteger(parsedTrustProxyHops)) {
+    throw new Error('TRUST_PROXY must be a non-negative integer');
+  }
+  app.set('trust proxy', parsedTrustProxyHops);
+}
+
 const origins = [
   'http://localhost',
   'http://localhost:80',

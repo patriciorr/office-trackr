@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import User, {IUser} from '../models/User';
 import {logger} from '../config/logger';
 import {ListUsersFilter} from '../utils/listUserFilter';
@@ -14,7 +15,7 @@ export interface UserDTO {
 export default class UserRepository {
   async findByEmail(email: string, isInternal: boolean): Promise<IUser | UserDTO | null> {
     logger.info(`UserRepository: findByEmail called for email: ${email}`);
-    const user = await User.findOne({email});
+    const user = await User.findOne(mongoose.sanitizeFilter({email}));
     return user ? (isInternal ? user : this.toUserDTO(user)) : null;
   }
 
@@ -27,7 +28,7 @@ export default class UserRepository {
 
   async findById(id: string, isInternal: boolean): Promise<IUser | UserDTO | null> {
     logger.info(`UserRepository: findById called for id: ${id}`);
-    const user = await User.findOne({id});
+    const user = await User.findOne(mongoose.sanitizeFilter({id}));
     return user ? (isInternal ? user : this.toUserDTO(user)) : null;
   }
 
@@ -51,7 +52,7 @@ export default class UserRepository {
 
   async updateById(id: string, update: Partial<IUser>) {
     logger.info(`UserRepository: updateById called for id: ${id}`);
-    const updatedUser = await User.findOneAndUpdate({id}, update, {
+    const updatedUser = await User.findOneAndUpdate(mongoose.sanitizeFilter({id}), update, {
       new: true,
     });
     return updatedUser ? this.toUserDTO(updatedUser) : null;
@@ -59,7 +60,7 @@ export default class UserRepository {
 
   async deleteById(id: string) {
     logger.info(`UserRepository: deleteById called for id: ${id}`);
-    return User.findOneAndDelete({id});
+    return User.findOneAndDelete(mongoose.sanitizeFilter({id}));
   }
 
   private toUserDTO(user: IUser): UserDTO {

@@ -108,6 +108,22 @@ overwrites existing accounts. Keep `.env` private and never commit real credenti
 > **Warning:** Do not use the legacy `start-dev.sh` on a shared machine: it stops and removes all Docker containers
 > and terminates processes by name. Use the explicit steps above instead.
 
+## Proxy and rate limits
+
+The backend limits failed login attempts to 10 per IP per 15 minutes and user and event requests to 100 per IP per
+15 minutes for each group. Limits are stored in memory per backend instance and reset when it restarts.
+
+On Railway, no `TRUST_PROXY` variable is needed: the frontend forwards the client IP supplied by Railway's public HTTP
+edge ([Railway networking documentation](https://docs.railway.com/networking/public-networking/specs-and-limits)),
+and the backend trusts its frontend proxy. This requires the backend to remain private and all services on the
+Railway private network to be trusted; private-network traffic does not pass through the public edge. Do not expose the
+frontend using a TCP proxy or another ingress that can supply forged `X-Real-IP` headers. The frontend rejects API
+requests when Railway does not provide that header.
+
+Outside Railway, the backend does not trust proxies by default. If deploying behind another trusted reverse proxy, set
+`TRUST_PROXY` to the exact number of trusted proxy hops and ensure the backend cannot be reached around those proxies.
+Configure the proxy to overwrite forwarded IP headers. The local Compose configuration is for development only.
+
 ## Tests
 
 ```bash

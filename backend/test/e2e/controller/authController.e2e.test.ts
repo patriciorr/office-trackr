@@ -49,4 +49,13 @@ describe('AuthController (e2e)', () => {
     expect(response.status).toBe(401);
     expect(response.body).toEqual({error: 'AUTH001 - User not found'});
   });
+
+  it('rejects object-valued email input', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({email: {$ne: null}, password: credentials.password});
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({error: 'Email and password must be strings'});
+  });
 });

@@ -56,6 +56,25 @@ describe('EventController (e2e)', () => {
       expect(response.status).toBe(201);
       expect(response.body.userId).not.toBe('someone-else');
     });
+
+    it('rejects object-valued dates without changing existing events', async () => {
+      const token = await registerAndLogin();
+      await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${token}`)
+        .send({date: '2024-05-15', type: 'office'})
+        .expect(201);
+
+      await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${token}`)
+        .send({date: {$ne: null}, type: 'vacation'})
+        .expect(400);
+
+      const events = await request(app).get('/api/events').set('Authorization', `Bearer ${token}`).expect(200);
+      expect(events.body).toHaveLength(1);
+      expect(events.body[0].type).toBe('office');
+    });
   });
 
   describe('GET /api/events', () => {
@@ -113,12 +132,20 @@ describe('EventController (e2e)', () => {
         .send({date: '2024-05-15', type: 'office'})
         .expect(201);
 
-      await request(app).put(`/api/events/${created.body.id}`)
-        .set('Authorization', `Bearer ${otherToken}`).send({type: 'vacation'}).expect(404);
-      await request(app).delete(`/api/events/${created.body.id}`)
-        .set('Authorization', `Bearer ${otherToken}`).expect(404);
-      await request(app).get('/api/events').set('Authorization', `Bearer ${ownerToken}`)
-        .expect(200).expect(response => expect(response.body[0].type).toBe('office'));
+      await request(app)
+        .put(`/api/events/${created.body.id}`)
+        .set('Authorization', `Bearer ${otherToken}`)
+        .send({type: 'vacation'})
+        .expect(404);
+      await request(app)
+        .delete(`/api/events/${created.body.id}`)
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(404);
+      await request(app)
+        .get('/api/events')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200)
+        .expect(response => expect(response.body[0].type).toBe('office'));
     });
 
     it('updates an existing event', async () => {
