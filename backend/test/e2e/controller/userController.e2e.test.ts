@@ -156,6 +156,24 @@ describe('UserController (e2e)', () => {
         .send({firstName: 'Invalid123'})
         .expect(400, {error: 'FN003 - First name can only contain letters'});
     });
+
+    it('rejects object-valued profile fields', async () => {
+      const admin = buildUser({role: 'admin'});
+      const created = await new UserService().createUser({...admin, role: 'admin'});
+      const {body: auth} = await login(admin.email, admin.password);
+
+      await request(app)
+        .patch(`/api/users/${created.id}`)
+        .set('Authorization', `Bearer ${auth.token}`)
+        .send({role: {$ne: null}})
+        .expect(400, {error: 'Invalid update fields'});
+
+      await request(app)
+        .get(`/api/users/${created.id}`)
+        .set('Authorization', `Bearer ${auth.token}`)
+        .expect(200)
+        .expect(response => expect(response.body.role).toBe('admin'));
+    });
   });
 
   describe('DELETE /api/users/:id', () => {

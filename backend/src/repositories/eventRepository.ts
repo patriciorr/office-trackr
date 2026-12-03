@@ -1,10 +1,11 @@
+import mongoose from 'mongoose';
 import Event, {IEvent} from '../models/Event';
 import {logger} from '../config/logger';
 
 export default class EventRepository {
   async findByUserAndDate(userId: string, date: Date | string) {
     logger.info(`EventRepository: findByUserAndDate called for userId: ${userId}, date: ${date}`);
-    return Event.findOne({userId: userId, date});
+    return Event.findOne(mongoose.sanitizeFilter({userId: userId, date}));
   }
   async createEvent(eventData: Partial<IEvent>) {
     logger.info(`EventRepository: createEvent called for user: ${eventData.userId}, date: ${eventData.date}`);
@@ -35,7 +36,7 @@ export default class EventRepository {
 
   async updateEventById(id: string, userId: string, update: Partial<IEvent>) {
     logger.info(`EventRepository: updateEventById called for id: ${id}`);
-    const updatedEvent = await Event.findOneAndUpdate({id, userId}, update, {
+    const updatedEvent = await Event.findOneAndUpdate(mongoose.sanitizeFilter({id, userId}), update, {
       new: true,
       runValidators: true,
     });
@@ -44,7 +45,7 @@ export default class EventRepository {
 
   async deleteEventById(id: string, userId: string) {
     logger.info(`EventRepository: deleteEventById called for id: ${id}`);
-    return Event.findOneAndDelete({id, userId});
+    return Event.findOneAndDelete(mongoose.sanitizeFilter({id, userId}));
   }
 
   private toEventDTO(event: IEvent) {

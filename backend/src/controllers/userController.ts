@@ -4,6 +4,7 @@ import {ValidationError, AppError} from '../utils/AppError';
 import {logger} from '../config/logger';
 import {AuthRequest} from '../middleware/authMiddleware';
 import {ListUsersFilter, toListUsersFilter} from '../utils/listUserFilter';
+import {IUser} from '../models/User';
 
 const userService = new UserService();
 
@@ -71,20 +72,66 @@ export default class UserController {
         return res.status(403).json({error: 'Forbidden'});
       }
 
-      const {oldPassword, newPassword, confirmPassword, ...rest} = req.body;
-      const allowedFields = ['firstName', 'lastName', 'email', 'role', 'team'];
-      if (Object.keys(rest).some(key => !allowedFields.includes(key))) {
+      const body: unknown = req.body;
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        logger.warn(`Invalid user update fields by user: ${authReq.user?.id}`);
+        return res.status(400).json({error: 'Invalid update fields'});
+      }
+      const fields: Record<string, unknown> = req.body;
+      const {oldPassword, newPassword, confirmPassword, firstName, lastName, email, role, team} = fields;
+      const teamIds: string[] = [];
+      if (team !== undefined) {
+        if (!Array.isArray(team)) {
+          logger.warn(`Invalid user update fields by user: ${authReq.user?.id}`);
+          return res.status(400).json({error: 'Invalid update fields'});
+        }
+        for (const member of team) {
+          if (typeof member !== 'string') {
+            logger.warn(`Invalid user update fields by user: ${authReq.user?.id}`);
+            return res.status(400).json({error: 'Invalid update fields'});
+          }
+          teamIds.push(member);
+        }
+      }
+      const allowedFields = [
+        'firstName',
+        'lastName',
+        'email',
+        'role',
+        'team',
+        'oldPassword',
+        'newPassword',
+        'confirmPassword',
+      ];
+      if (
+        Object.keys(fields).some(key => !allowedFields.includes(key)) ||
+        (firstName !== undefined && typeof firstName !== 'string') ||
+        (lastName !== undefined && typeof lastName !== 'string') ||
+        (email !== undefined && typeof email !== 'string') ||
+        (role !== undefined &&
+          (typeof role !== 'string' || (role !== 'admin' && role !== 'manager' && role !== 'coworker'))) ||
+        (oldPassword !== undefined && typeof oldPassword !== 'string') ||
+        (newPassword !== undefined && typeof newPassword !== 'string') ||
+        (confirmPassword !== undefined && typeof confirmPassword !== 'string')
+      ) {
         logger.warn(`Invalid user update fields by user: ${authReq.user?.id}`);
         return res.status(400).json({error: 'Invalid update fields'});
       }
       if (
         authReq.user?.role !== 'admin' &&
-        ('role' in rest || ('team' in rest && authReq.user?.role !== 'manager'))
+        ('role' in fields || ('team' in fields && authReq.user?.role !== 'manager'))
       ) {
         logger.warn(`Unauthorized role or team update by user: ${authReq.user?.id}`);
         return res.status(403).json({error: 'Forbidden'});
       }
-      const user = await userService.updateUser(userId, rest, oldPassword, newPassword, confirmPassword);
+      const update: Partial<IUser> = {
+        ...(firstName !== undefined && {firstName}),
+        ...(lastName !== undefined && {lastName}),
+        ...(email !== undefined && {email}),
+        ...(role !== undefined && {role}),
+        ...(team !== undefined && {team: teamIds}),
+      };
+      const user = await userService.updateUser(userId, update, oldPassword, newPassword, confirmPassword);
 
       if (!user) {
         logger.warn(`User not found: ${userId}`);
